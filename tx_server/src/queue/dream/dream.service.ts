@@ -1,6 +1,7 @@
 import { DreamQueue } from './dream.queue.js'
 import { InitHandler } from './handlers/init.handler.js'
 import { ClearSessionHandler } from './handlers/clear-session.handler.js'
+import { configService } from '../../service/config/index.js'
 import { v4 as uuidv4 } from 'uuid'
 
 class DreamService {
@@ -8,24 +9,17 @@ class DreamService {
   //private intervalMs = 60 * 1000
   private timer: NodeJS.Timeout | null = null
   private queue: DreamQueue = new DreamQueue()
+  private disabledLogged = false
 
   init(): void {
     this.queue.register(new InitHandler())
     this.queue.register(new ClearSessionHandler())
     this.queue.start()
 
-    this.queue.enqueue({
-      id: uuidv4(),
-      type: 'init',
-      createdAt: new Date(),
-    })
+    this.enqueueInit()
 
     this.timer = setInterval(() => {
-      this.queue.enqueue({
-        id: uuidv4(),
-        type: 'init',
-        createdAt: new Date(),
-      })
+      this.enqueueInit()
       this.queue.enqueue({
         id: uuidv4(),
         type: 'clear-session',
@@ -44,6 +38,21 @@ class DreamService {
   }
 
   enqueue(): void {
+    this.enqueueInit()
+  }
+
+  private isEnabled(): boolean {
+    const enabled = configService.isDreamEnabled()
+    if (!enabled && !this.disabledLogged) {
+      console.log('[Dream] disabled by config')
+      this.disabledLogged = true
+    }
+    if (enabled) this.disabledLogged = false
+    return enabled
+  }
+
+  private enqueueInit(): void {
+    if (!this.isEnabled()) return
     this.queue.enqueue({
       id: uuidv4(),
       type: 'init',

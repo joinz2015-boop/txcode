@@ -11,6 +11,8 @@ import type { Session } from '../../entity/session.entity.js';
 import { codeChatService } from '../../service/codeChat/index.js';
 import { projectService } from '../../service/project/project.service.js';
 import { memoryService } from '../../service/memory/index.js';
+import { configService } from '../../service/config/index.js';
+import { buildPrefixName, NAME_MAX_LENGTH } from '../../service/session/session-name.service.js';
 import { getProvider } from '../../core/ai/provider/provider.router.js';
 import { NameAgent } from '../../core/ai/agents/name/name.agent.js';
 import { log } from '../../service/logger/index.js';
@@ -85,10 +87,15 @@ export class CodeWebSocketHandler {
     const { sessionId, folderName, userInput } = data;
     if (!sessionId || !folderName) return;
     try {
+      if (configService.getSessionNameMode() === 'prefix') {
+        const name = buildPrefixName(userInput);
+        this.broadcast({ type: 'rename', data: { folderName, sessionName: name } });
+        return;
+      }
       const provider = getProvider();
       const agent = new NameAgent({ provider, sessionId, memoryService, userInput });
       const result = await agent.run();
-      const name = result.name.slice(0, 20);
+      const name = result.name.slice(0, NAME_MAX_LENGTH);
       this.broadcast({ type: 'rename', data: { folderName, sessionName: name } });
     } catch (e) {
       console.error('[NameSession] Error:', e);

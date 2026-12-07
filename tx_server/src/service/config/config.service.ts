@@ -120,6 +120,19 @@ export class ConfigService {
     return typeof v === 'string' && REASONING_EFFORTS.includes(v) ? v : 'max';
   }
 
+  /** 做梦开关，读取不到默认 true（开） */
+  isDreamEnabled(): boolean {
+    const v = this.get<boolean>('ai.dream.enabled');
+    return typeof v === 'boolean' ? v : true;
+  }
+
+  /** 会话命名方式，读取不到或非法时默认 ai（模型命名） */
+  getSessionNameMode(): 'ai' | 'prefix' {
+    const v = this.get<string>('ai.sessionName.mode');
+    return v === 'prefix' ? 'prefix' : 'ai';
+  }
+
+
 
   getModelProvider(modelName: string): Provider | undefined {
     const row = this.repo.getModelProvider(modelName);

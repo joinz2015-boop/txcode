@@ -16,7 +16,6 @@ import { buildAvailableSkillsPrompt } from '../../../../service/skill/skill.tool
 import type { SummarizerAgent } from '../summarizer/summarizer.agent.js';
 import type { SessionService } from '../../../../service/session/session.service.js';
 import { RewriteUserMessage } from './rewrite_user_message.js';
-import { hooks } from '../../../../service/hooks/index.js';
 import { loadMemory } from '../../../tools/provider/memory.js';
 import { loadProjectContext } from '../../../context/project.context.js';
 
@@ -90,7 +89,6 @@ export class PlanAgent implements AIProvider {
   private injectedUserMessage: string = '';
   private mediaFiles?: { filePath: string; type: string; dataUrl?: string }[];
   private toolRegistry: AgentToolRegistry;
-  private roundCount: number = 0;
 
   constructor(config: PlanAgentConfig) {
     this.provider = config.provider;
@@ -255,7 +253,6 @@ export class PlanAgent implements AIProvider {
         }
 
         await this.checkAndCompact(options, baseMessages, totalUsage, newMessagesStartIndex);
-        this.checkHooks('round');
         continue;
       }
 
@@ -268,8 +265,6 @@ export class PlanAgent implements AIProvider {
     }
 
     const success = iteration < this.maxIterations && finalAnswer.length > 0;
-
-    this.checkHooks('end');
 
     return {
       answer: finalAnswer || steps[steps.length - 1]?.results?.[0]?.output || 'Unable to complete task',
@@ -299,8 +294,6 @@ export class PlanAgent implements AIProvider {
     );
 
     if (!check.needed) return;
-
-    this.checkHooks('compact');
 
     const currentToolResults = baseMessages.slice(newMessagesStartIndex).filter(
       msg => msg.role === 'tool' || (msg.role === 'assistant' && msg.toolCalls)
@@ -334,40 +327,6 @@ export class PlanAgent implements AIProvider {
       }
     } catch (error) {
       console.error('[AutoCompact] Error:', error);
-    }
-  }
-
-  private checkHooks(type: 'round' | 'compact' | 'end'): void {
-    const baseMessage = {
-      messages: this.memoryService?.getAllMessages(this.sessionId || '') || [],
-      metadata: {
-        sessionId: this.sessionId || '',
-        projectPath: this.projectPath || process.cwd(),
-        agentName: this.name,
-      }
-    };
-
-    if (type === 'compact') {
-      this.roundCount = 0;
-      hooks.queue.emit('before_compact', {
-        ...baseMessage,
-        trigger: 'before_compact'
-      });
-    } else if (type === 'round') {
-      this.roundCount++;
-      if (this.roundCount >= 10) {
-        hooks.queue.emit('round', {
-          ...baseMessage,
-          trigger: 'round',
-          metadata: { ...baseMessage.metadata, roundCount: this.roundCount }
-        });
-        this.roundCount = 0;
-      }
-    } else if (type === 'end') {
-      hooks.queue.emit('chat_end', {
-        ...baseMessage,
-        trigger: 'chat_end'
-      });
     }
   }
 

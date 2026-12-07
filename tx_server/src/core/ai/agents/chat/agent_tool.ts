@@ -9,6 +9,5 @@ export const CHAT_TOOLS: string[] = [
   'lsp',
   'web_search',
   'web_fetch',
-  'memory',
   'skill',
 ]; 

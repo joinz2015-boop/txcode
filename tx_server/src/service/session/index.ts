@@ -7,3 +7,4 @@
  */
 
 export { SessionService, sessionService } from './session.service.js';
+export { buildPrefixName, NAME_MAX_LENGTH } from './session-name.service.js';

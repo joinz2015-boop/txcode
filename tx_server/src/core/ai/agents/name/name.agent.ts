@@ -1,5 +1,6 @@
 import { BaseProvider, ChatMessage } from '../../../../entity/ai.entity.js';
 import { MemoryService } from '../../../../service/memory/memory.service.js';
+import { NAME_MAX_LENGTH } from '../../../../service/session/session-name.service.js';
 
 async function loadRoleTemplate(): Promise<string> {
   try {
@@ -79,7 +80,7 @@ export class NameAgent {
       maxTokens: 8192,
     });
 
-    const name = response.content?.trim().slice(0, 20) || '未命名会话';
+    const name = response.content?.trim().slice(0, NAME_MAX_LENGTH) || '未命名会话';
 
     return { name };
   }

@@ -543,22 +543,29 @@ export function testHost(ip, port) {
   return hostRequest('GET', '/sys_config/test_host', { ip, port: String(port) })
 }
 
-// ========== System Config API (上下文/循环/日志/思考强度，跟随活动主机) ==========
+// ========== System Config API (上下文/循环/日志/思考强度/做梦/会话命名，跟随活动主机) ==========
 const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+const SESSION_NAME_MODES = ['ai', 'prefix']
 
 export async function getSystemConfig() {
-  const [ctx, iter, log, effort] = await Promise.all([
+  const [ctx, iter, log, effort, dream, nameMode] = await Promise.all([
     request('GET', '/sys_config/get_config', { key: 'ai.context.maxTokens' }),
     request('GET', '/sys_config/get_config', { key: 'ai.maxIterations' }),
     request('GET', '/sys_config/get_config', { key: 'log.enabled' }),
     request('GET', '/sys_config/get_config', { key: 'ai.reasoningEffort' }),
+    request('GET', '/sys_config/get_config', { key: 'ai.dream.enabled' }),
+    request('GET', '/sys_config/get_config', { key: 'ai.sessionName.mode' }),
   ])
   const effortValue = effort.data?.value
+  const dreamValue = dream.data?.value
+  const nameModeValue = nameMode.data?.value
   return {
     contextTokens: ctx.data?.value ?? 150000,
     maxIterations: iter.data?.value ?? 1000,
     logEnabled: log.data?.value === true,
     reasoningEffort: REASONING_EFFORTS.includes(effortValue) ? effortValue : 'max',
+    dreamEnabled: typeof dreamValue === 'boolean' ? dreamValue : true,
+    sessionNameMode: SESSION_NAME_MODES.includes(nameModeValue) ? nameModeValue : 'ai',
   }
 }
 
@@ -567,4 +574,6 @@ export async function saveSystemConfig(data) {
   await request('POST', '/sys_config/set_config', { key: 'ai.maxIterations', value: data.maxIterations })
   await request('POST', '/sys_config/set_config', { key: 'log.enabled', value: data.logEnabled })
   await request('POST', '/sys_config/set_config', { key: 'ai.reasoningEffort', value: data.reasoningEffort })
+  await request('POST', '/sys_config/set_config', { key: 'ai.dream.enabled', value: data.dreamEnabled })
+  await request('POST', '/sys_config/set_config', { key: 'ai.sessionName.mode', value: data.sessionNameMode })
 }

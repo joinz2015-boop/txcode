@@ -15,7 +15,6 @@ import type { MemoryService } from '../../../../service/memory/memory.service.js
 import { buildAvailableSkillsPrompt } from '../../../../service/skill/skill.tool.js';
 import type { SummarizerAgent } from '../summarizer/summarizer.agent.js';
 import type { SessionService } from '../../../../service/session/session.service.js';
-import { hooks } from '../../../../service/hooks/index.js';
 import { loadMemory } from '../../../tools/provider/memory.js';
 
 async function loadRoleTemplate(): Promise<string> {
@@ -82,7 +81,6 @@ export class DiscussionAgent implements AIProvider {
   private injectedUserMessage: string = '';
   private mediaFiles?: { filePath: string; type: string; dataUrl?: string }[];
   private toolRegistry: AgentToolRegistry;
-  private roundCount: number = 0;
 
   constructor(config: DiscussionAgentConfig) {
     this.provider = config.provider;
@@ -240,7 +238,6 @@ export class DiscussionAgent implements AIProvider {
         }
 
         await this.checkAndCompact(options, baseMessages, totalUsage, newMessagesStartIndex);
-        this.checkHooks('round');
         continue;
       }
 
@@ -253,8 +250,6 @@ export class DiscussionAgent implements AIProvider {
     }
 
     const success = iteration < this.maxIterations && finalAnswer.length > 0;
-
-    this.checkHooks('end');
 
     return {
       answer: finalAnswer || steps[steps.length - 1]?.results?.[0]?.output || 'Unable to complete task',
@@ -284,8 +279,6 @@ export class DiscussionAgent implements AIProvider {
     );
 
     if (!check.needed) return;
-
-    this.checkHooks('compact');
 
     const currentToolResults = baseMessages.slice(newMessagesStartIndex).filter(
       msg => msg.role === 'tool' || (msg.role === 'assistant' && msg.toolCalls)
@@ -319,40 +312,6 @@ export class DiscussionAgent implements AIProvider {
       }
     } catch (error) {
       console.error('[AutoCompact] Error:', error);
-    }
-  }
-
-  private checkHooks(type: 'round' | 'compact' | 'end'): void {
-    const baseMessage = {
-      messages: this.memoryService?.getAllMessages(this.sessionId || '') || [],
-      metadata: {
-        sessionId: this.sessionId || '',
-        projectPath: this.projectPath || process.cwd(),
-        agentName: this.name,
-      }
-    };
-
-    if (type === 'compact') {
-      this.roundCount = 0;
-      hooks.queue.emit('before_compact', {
-        ...baseMessage,
-        trigger: 'before_compact'
-      });
-    } else if (type === 'round') {
-      this.roundCount++;
-      if (this.roundCount >= 10) {
-        hooks.queue.emit('round', {
-          ...baseMessage,
-          trigger: 'round',
-          metadata: { ...baseMessage.metadata, roundCount: this.roundCount }
-        });
-        this.roundCount = 0;
-      }
-    } else if (type === 'end') {
-      hooks.queue.emit('chat_end', {
-        ...baseMessage,
-        trigger: 'chat_end'
-      });
     }
   }
 

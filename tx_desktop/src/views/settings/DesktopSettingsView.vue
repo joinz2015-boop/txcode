@@ -186,6 +186,20 @@
               <option :value="false">关</option>
             </select>
           </div>
+          <div class="form-group">
+            <label class="form-label">做梦</label>
+            <select class="form-select" v-model="systemConfig.dreamEnabled" @change="saveSystem">
+              <option :value="true">开</option>
+              <option :value="false">关</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">会话命名</label>
+            <select class="form-select" v-model="systemConfig.sessionNameMode" @change="saveSystem">
+              <option value="ai">AI 命名</option>
+              <option value="prefix">取前 20 个字</option>
+            </select>
+          </div>
           <div class="form-hint">保存到当前生效主机，下次该主机上 Agent 运行生效</div>
         </div>
       </div>
@@ -400,6 +414,8 @@ export default {
         maxIterations: 1000,
         logEnabled: false,
         reasoningEffort: 'max',
+        dreamEnabled: true,
+        sessionNameMode: 'ai',
       },
       systemSaving: false,
       activeHostLabel: '',
@@ -860,6 +876,8 @@ export default {
           maxIterations: data.maxIterations,
           logEnabled: data.logEnabled,
           reasoningEffort: data.reasoningEffort,
+          dreamEnabled: data.dreamEnabled,
+          sessionNameMode: data.sessionNameMode,
         }
       } catch (e) {
         showError('加载系统配置失败: ' + e.message)
