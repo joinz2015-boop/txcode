@@ -435,10 +435,6 @@ export default {
       if (this.planFilePath) {
         payload.planFilePath = this.planFilePath
       }
-      if (sentMediaFiles.length > 0) {
-        const urlText = '\n图片: ' + sentMediaFiles.map(f => f.filePath).join(', ')
-        payload.message = payload.message + urlText
-      }
       this.inputText = ''
       this.panel.disabled = true
       this._manuallyEnded = false

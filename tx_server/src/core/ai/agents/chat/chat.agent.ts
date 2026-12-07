@@ -1,7 +1,7 @@
 import { ChatMessage, BaseProvider, MultimodalContent } from '../../ai.types.js';
 import { createIterationSignal } from '../../helpers/abort.helper.js';
 import { CHAT_TOOLS } from './agent_tool.js';
-import { AgentToolRegistry, buildToolContext } from '../agent.tool.js';
+import { AgentToolRegistry, appendToolImages, buildToolContext } from '../agent.tool.js';
 import { getOpenAITools } from '../../../tools/provider/tools.js';
 import { getAgentMaxIterations, getAgentProjectPath } from '../agent.config.js';
 import {
@@ -118,6 +118,7 @@ export class ChatAgent implements AIProvider {
             success: result.success,
             output: result.data,
             error: result.error,
+            metadata: result.metadata,
           });
         }
 
@@ -163,6 +164,8 @@ export class ChatAgent implements AIProvider {
           baseMessages.push(toolMsg);
           this.addMessage('tool', toolMsg.content, true, false, undefined, toolCall.id, options?.sessionId);
         }
+
+        appendToolImages(baseMessages, results);
 
         continue;
       }

@@ -27,7 +27,12 @@
             </div>
           </div>
           <div v-else-if="item.type === 'chat'" :key="'dc-' + idx" class="assistant-msg user" :data-log-id="item.logId">
-            <div class="amsg-text">{{ item.content }}</div>
+            <div class="amsg-box">
+              <div v-if="item.mediaFiles && item.mediaFiles.length" class="chat-images">
+                <img v-for="mf in item.mediaFiles" :key="mf.filePath || mf.id" :src="mf.url || mf.dataUrl || mf.filePath" class="chat-image-thumb" @click.stop="$emit('preview-image', mf)" />
+              </div>
+              <div class="amsg-text">{{ item.content }}</div>
+            </div>
           </div>
           <div v-else-if="item.type === 'think'" :key="'dt-' + idx" class="ai-thought" v-html="renderMarkdown(item.content)"></div>
           <div v-else-if="item.type === 'step'" :key="'ds-' + idx">
@@ -147,7 +152,12 @@
                 </div>
               </div>
               <div v-else-if="item.type === 'chat'" :key="'dc2-' + idx" class="assistant-msg user" :data-log-id="item.logId">
-                <div class="amsg-text">{{ item.content }}</div>
+                <div class="amsg-box">
+                  <div v-if="item.mediaFiles && item.mediaFiles.length" class="chat-images">
+                    <img v-for="mf in item.mediaFiles" :key="mf.filePath || mf.id" :src="mf.url || mf.dataUrl || mf.filePath" class="chat-image-thumb" @click.stop="$emit('preview-image', mf)" />
+                  </div>
+                  <div class="amsg-text">{{ item.content }}</div>
+                </div>
               </div>
               <div v-else-if="item.type === 'think'" :key="'dt2-' + idx" class="ai-thought" v-html="renderMarkdown(item.content)"></div>
               <div v-else-if="item.type === 'step'" :key="'ds2-' + idx">
@@ -514,8 +524,7 @@ export default {
         this.pushLogItem('designLogItems', { type: 'chat', content: val, role: 'user', mediaFiles: sentMediaFiles })
         this.designPanel.input = ''
 
-        let fullMessage = val
-        if (sentMediaFiles.length > 0) fullMessage += '\n图片: ' + sentMediaFiles.map(f => f.filePath).join(', ')
+        const fullMessage = val
 
         let contextPrefix = ''
         const parentPath = this.currentSession?.meta?.parentPlanPath
@@ -567,8 +576,7 @@ export default {
       this.pushLogItem('discussLogItems', { type: 'chat', content: val, role: 'user', mediaFiles: sentMediaFiles })
       this.discussPanel.input = ''
 
-      let fullMessage = val
-      if (sentMediaFiles.length > 0) fullMessage += '\n图片: ' + sentMediaFiles.map(f => f.filePath).join(', ')
+      const fullMessage = val
 
       this.discussPanel.disabled = true
       this._discussManuallyEnded = false
@@ -972,14 +980,23 @@ export default {
 }
 .assistant-msg { margin-bottom: 12px; font-size: 12.5px; line-height: 1.6; }
 .assistant-msg.user { text-align: right; }
-.assistant-msg.user .amsg-text {
+.chat-images { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.chat-image-thumb { width: 60px; height: 60px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+.assistant-msg.user .amsg-box {
   display: inline-block;
   background: var(--accent-light);
   color: var(--accent);
+  border: 1px solid var(--accent);
   padding: 6px 12px;
   border-radius: 10px 2px 10px 10px;
   max-width: 85%;
   text-align: left;
+}
+.assistant-msg.user .amsg-text {
+  display: block;
+  color: var(--accent);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 .assistant-msg.ai .amsg-text {
   display: inline-block;

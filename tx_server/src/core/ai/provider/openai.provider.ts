@@ -193,10 +193,15 @@ export class OpenAIProvider implements BaseProvider {
       const resolved = [];
       for (const c of content) {
         if (c.type === 'image_url' && c.image_url) {
-          resolved.push({
-            type: 'image_url',
-            image_url: { url: await resolveImageUrl(c.image_url.url) },
-          });
+          try {
+            const resolvedUrl = await resolveImageUrl(c.image_url.url);
+            resolved.push({
+              type: 'image_url',
+              image_url: { url: resolvedUrl },
+            });
+          } catch (e) {
+            throw new Error(`图片转换失败（${(e as Error).message}）`);
+          }
         } else {
           resolved.push(c);
         }

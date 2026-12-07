@@ -62,6 +62,7 @@
             :runningSessionIds="runningSessionIds"
             @planUpdated="loadPlanContent"
             @open-model-select="handleOpenModelSelect('design')"
+            @preview-image="openImagePreview"
           />
         </template>
       </div>

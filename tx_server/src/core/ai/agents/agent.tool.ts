@@ -15,8 +15,8 @@
 import { Tool, ToolContext } from '../../tools/tool.types.js';
 import { getProviderTools } from '../../tools/provider/index.js';
 import { getOpenAITools } from '../../tools/provider/tools.js';
-import { ProviderToolCall } from '../provider/base.js';
-import { ToolDefinition } from '../ai.types.js';
+import { ProviderToolCall, ProviderToolResult } from '../provider/base.js';
+import { ChatMessage, MultimodalContent, ToolDefinition } from '../ai.types.js';
 import { log } from '../../../service/logger/index.js';
 
 /** 日志摘要截断长度 */
@@ -192,4 +192,23 @@ export function buildToolContext(input: {
     sessionId: input.sessionId,
     workDir: input.projectPath || process.cwd(),
   };
+}
+
+/**
+ * 把工具返回的图片(metadata.dataUrl)追加为一条 user 多模态消息
+ *
+ * 约束:
+ * - 必须在同一批 tool 消息全部 push 完成后调用,满足 OpenAI 协议 tool_calls 配对要求
+ * - tool 消息本身只能是字符串,图片必须放在 user 消息里
+ */
+export function appendToolImages(baseMessages: ChatMessage[], results: ProviderToolResult[]): void {
+  const images = results.filter(r => r.success && r.metadata?.isImage && r.metadata?.dataUrl);
+  if (images.length === 0) return;
+
+  const content: MultimodalContent[] = [];
+  for (const image of images) {
+    content.push({ type: 'text', text: `以下是通过 read_file 读取到的图片：${image.metadata?.filePath || ''}` });
+    content.push({ type: 'image_url', image_url: { url: image.metadata!.dataUrl } });
+  }
+  baseMessages.push({ role: 'user', content });
 }

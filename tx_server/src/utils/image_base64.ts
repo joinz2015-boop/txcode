@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'];
+
 export function getMimeFromPath(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase();
   const mimeMap: Record<string, string> = {
@@ -18,20 +20,29 @@ export function getMimeFromPath(filePath: string): string {
   return mimeMap[ext] || 'image/png';
 }
 
+export function isImagePath(filePath: string): boolean {
+  return IMAGE_EXTENSIONS.includes(path.extname(filePath).toLowerCase());
+}
+
+export function buildImageDataUrl(filePath: string, buffer: Buffer): string {
+  return `data:${getMimeFromPath(filePath)};base64,${buffer.toString('base64')}`;
+}
+
 export async function resolveImageUrl(url: string): Promise<string> {
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
     return url;
   }
 
+  if (!fs.existsSync(url)) {
+    throw new Error(`[resolveImageUrl] 图片文件不存在，无法转为 Base64: ${url}`);
+  }
+
   try {
-    if (!fs.existsSync(url)) {
-      return url;
-    }
     const buffer = fs.readFileSync(url);
-    const base64 = buffer.toString('base64');
-    const mime = getMimeFromPath(url);
-    return `data:${mime};base64,${base64}`;
-  } catch {
-    return url;
+    return buildImageDataUrl(url, buffer);
+  } catch (error) {
+    throw new Error(
+      `[resolveImageUrl] 读取图片文件失败: ${url} (${error instanceof Error ? error.message : String(error)})`
+    );
   }
 }

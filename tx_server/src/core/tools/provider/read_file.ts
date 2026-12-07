@@ -3,12 +3,14 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { Tool, ToolContext, ToolResult } from '../tool.types.js'
 import { readFile } from 'fs/promises'
+import { buildImageDataUrl, getMimeFromPath, isImagePath } from '../../../utils/image_base64.js'
 
 const currentDir = import.meta.dirname
 const read_file_description = fs.readFileSync(path.join(currentDir, 'read_file.txt'), 'utf-8')
 
 const DEFAULT_LIMIT = 2000
 const MAX_LINE_LENGTH = 2000
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 export const readFileTool: Tool = {
   name: 'read_file',
@@ -78,6 +80,31 @@ export const readFileTool: Tool = {
     }
 
     const buffer = await readFile(file_path)
+
+    if (isImagePath(file_path)) {
+      if (buffer.length > MAX_IMAGE_BYTES) {
+        return {
+          success: false,
+          output: '',
+          error: `图片过大（${buffer.length} 字节），上限 5MB：${file_path}`
+        }
+      }
+
+      const mime = getMimeFromPath(file_path)
+      return {
+        success: true,
+        output: `<file_path>${file_path}</file_path>\n<type>image</type>\n<mime>${mime}</mime>\n<size>${buffer.length} bytes</size>\n(图片已转为 base64 图像内容，随本次工具结果一并发送，请直接观察图片；offset/limit 对图片无效)`,
+        metadata: {
+          isImage: true,
+          filePath: file_path,
+          mime,
+          bytes: buffer.length,
+          dataUrl: buildImageDataUrl(file_path, buffer),
+          truncated: false
+        }
+      }
+    }
+
     if (buffer[0] === 0 && buffer.length > 1) {
       return { success: false, output: '', error: `Cannot read binary file: ${file_path}` }
     }
