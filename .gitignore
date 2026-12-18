@@ -33,6 +33,7 @@ coverage/
 tx_desktop/dist/
 tx_desktop/node_modules/
 tx_desktop/release/
+tx_desktop/release-tmp/
 
 # Temporary files
 *.tmp

@@ -6,16 +6,18 @@
       <span class="project-chevron">&#x25BC;</span>
     </div>
     <div class="project-dropdown" :class="{ show: dropdownVisible }">
-      <div
-        v-for="project in projects"
-        :key="project.id || project.name"
-        class="project-dropdown-item"
-        :class="{ active: project.id ? project.id === currentProject.id : project.name === currentProject.name }"
-        @click="selectProject(project)"
-      >
-        <span class="dot" :style="{ background: project.color || '#4f6ef7' }"></span>
-        <span class="project-name">{{ project.name }}</span>
-        <button class="delete-btn" @click.stop="deleteProject(project)" title="删除项目">&#x2715;</button>
+      <div class="project-list">
+        <div
+          v-for="project in projects"
+          :key="project.id || project.name"
+          class="project-dropdown-item"
+          :class="{ active: project.id ? project.id === currentProject.id : project.name === currentProject.name }"
+          @click="selectProject(project)"
+        >
+          <span class="dot" :style="{ background: project.color || '#4f6ef7' }"></span>
+          <span class="project-name">{{ project.name }}</span>
+          <button class="delete-btn" @click.stop="deleteProject(project)" title="删除项目">&#x2715;</button>
+        </div>
       </div>
       <div class="dropdown-divider"></div>
       <div class="project-dropdown-item open-project-item" @click="openProjectFolder">
@@ -120,6 +122,26 @@ export default {
 }
 .project-dropdown.show {
   display: block;
+}
+/* 216px = 6 × 36px（单条项目高度：8+8 padding + 20px 删除按钮） */
+.project-list {
+  max-height: 216px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.project-list::-webkit-scrollbar {
+  width: 6px;
+}
+.project-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.project-list::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 3px;
+}
+.project-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.3);
 }
 .project-dropdown-item {
   padding: 8px 16px;

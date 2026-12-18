@@ -1,6 +1,11 @@
 import { Request, Response } from 'express';
 import { memoryService } from '../../service/memory/index.js';
 
+function getBackendOrigin(): string {
+  const port = process.env.TXCODE_BACKEND_PORT || '41000';
+  return `http://localhost:${port}`;
+}
+
 export async function GET(req: Request, res: Response) {
   const sessionId = req.query.sessionId as string;
   if (!sessionId) return res.status(400).json({ success: false, error: 'sessionId 必填' });
@@ -14,7 +19,7 @@ export async function GET(req: Request, res: Response) {
       }
       filesByMsg.get(mf.messageId)!.push({
         filePath: mf.filePath,
-        url: `/api/chat/file_download?filePath=${encodeURIComponent(mf.filePath)}`,
+        url: `${getBackendOrigin()}/api/chat/file_download?filePath=${encodeURIComponent(mf.filePath)}`,
         type: mf.fileType,
       });
     }
