@@ -130,9 +130,15 @@ export class AgentToolRegistry {
         throw new Error(`Tool not found: ${name}${suffix}`);
       }
       log.debug('[Tool]', `execute ${name}`, 'args:', summarize(args));
-      const result = await tool.execute(args, context);
-      log.debug('[Tool]', `${name} done, success:`, result.success, 'output:', summarize(result.output));
-      return { success: result.success, data: result.output, error: result.error, metadata: result.metadata };
+      const previousTool = (globalThis as any).__txcodeCurrentTool;
+      (globalThis as any).__txcodeCurrentTool = name;
+      try {
+        const result = await tool.execute(args, context);
+        log.debug('[Tool]', `${name} done, success:`, result.success, 'output:', summarize(result.output));
+        return { success: result.success, data: result.output, error: result.error, metadata: result.metadata };
+      } finally {
+        (globalThis as any).__txcodeCurrentTool = previousTool;
+      }
     } catch (error) {
       log.debug('[Tool]', `${name} failed:`, error instanceof Error ? error.message : String(error));
       return {

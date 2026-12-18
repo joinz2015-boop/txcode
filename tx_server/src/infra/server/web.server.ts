@@ -24,6 +24,7 @@ import * as readline from 'readline';
 import * as http from 'http';
 import * as os from 'os';
 import { exec } from 'child_process';
+import { monitorEventLoopDelay } from 'perf_hooks';
 import { registerAllRoutes } from '../../api/index.js';
 import { webSocketService } from '../ws/websocket.service.js';
 import { terminalService } from '../../service/terminal/index.js';
@@ -37,6 +38,41 @@ import { configService } from '../../service/config/config.service.js';
 import { logger } from '../../service/logger/logger.js';
 import { projectService } from '../../service/project/project.service.js';
 import { log } from '../../service/logger/index.js';
+
+/**
+ * 事件循环延迟监控
+ *
+ * 每 30s 采样一次事件循环延迟，p99 超过 500ms 时打 WARN（附当前执行中的工具名），
+ * 用于定位阻塞主线程的工具调用（如大目录遍历、同步文件 IO）
+ */
+const EVENT_LOOP_MONITOR_INTERVAL_MS = 30000;
+const EVENT_LOOP_WARN_THRESHOLD_MS = 500;
+
+let eventLoopMonitorStarted = false;
+
+function startEventLoopMonitor(): void {
+  if (eventLoopMonitorStarted) return;
+  eventLoopMonitorStarted = true;
+
+  const histogram = monitorEventLoopDelay({ resolution: 20 });
+  histogram.enable();
+
+  const timer = setInterval(() => {
+    const p99Ms = histogram.percentile(99) / 1e6;
+    if (p99Ms > EVENT_LOOP_WARN_THRESHOLD_MS) {
+      const currentTool = (globalThis as any).__txcodeCurrentTool || 'idle';
+      log.warn(
+        '[EventLoop]',
+        `event loop delay p99=${p99Ms.toFixed(0)}ms (> ${EVENT_LOOP_WARN_THRESHOLD_MS}ms)`,
+        'currentTool:',
+        currentTool
+      );
+    }
+    histogram.reset();
+  }, EVENT_LOOP_MONITOR_INTERVAL_MS);
+
+  timer.unref?.();
+}
 
 /**
  * WebService 类
@@ -246,6 +282,8 @@ export class WebService {
    */
   async start(options?: { noBrowser?: boolean }): Promise<void> {
     await dbService.init();
+
+    startEventLoopMonitor();
 
     // 注册新的显式路由系统（自动扫描 api/**/*_routes.ts）
     await registerAllRoutes(this.app as any);

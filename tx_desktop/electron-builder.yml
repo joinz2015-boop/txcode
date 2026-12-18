@@ -14,6 +14,11 @@ files:
   - assets/**/*
 
 extraResources:
+  # 预留位（二期）：内置 ripgrep 二进制，供 rg-locator 的 <resources>/bin/rg 候选路径命中
+  # - from: ../node_modules/@vscode/ripgrep/bin
+  #   to: bin
+  #   filter:
+  #     - "rg"
   - from: ../dist
     to: app/dist
     filter:

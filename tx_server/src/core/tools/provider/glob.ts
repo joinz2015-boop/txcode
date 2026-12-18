@@ -8,53 +8,92 @@ const glob_description = fs.readFileSync(path.join(currentDir, 'glob.txt'), 'utf
 
 const IGNORE_DIRS = ['node_modules', '.git', 'dist', 'build', '.next', 'coverage', '.cache', '__pycache__']
 
-function matchGlob(pattern: string, filePath: string): boolean {
-  const normalizedPattern = pattern.replace(/\\/g, '/')
-  const normalizedPath = filePath.replace(/\\/g, '/')
+const GLOB_MAX_RESULTS = 5000
+const GLOB_MAX_DEPTH = 12
+const GLOB_TIMEOUT_MS = 30000
+const GLOB_YIELD_EVERY = 200
 
-  const regexStr = normalizedPattern
+interface GlobWalkResult {
+  results: string[]
+  truncated: boolean
+  timedOut: boolean
+  aborted: boolean
+}
+
+function buildGlobRegex(pattern: string): RegExp {
+  const regexStr = pattern
+    .replace(/\\/g, '/')
     .replace(/[.+^${}()|[\]\\]/g, '\\$&')
     .replace(/\*\*/g, '<<DOUBLESTAR>>')
     .replace(/\*/g, '[^/]*')
     .replace(/<<DOUBLESTAR>>/g, '.*')
     .replace(/\?/g, '[^/]')
 
-  const regex = new RegExp(`^${regexStr}$`, 'i')
-  return regex.test(normalizedPath)
+  return new RegExp(`^${regexStr}$`, 'i')
 }
 
-function glob(pattern: string, dir: string): string[] {
+async function glob(pattern: string, dir: string, abortSignal?: AbortSignal): Promise<GlobWalkResult> {
   const results: string[] = []
+  const regex = buildGlobRegex(pattern)
+  const deadline = Date.now() + GLOB_TIMEOUT_MS
+  let truncated = false
+  let timedOut = false
+  let aborted = false
+  let scanned = 0
 
-  const walk = (currentDir: string) => {
-    try {
-      const entries = fs.readdirSync(currentDir, { withFileTypes: true })
-
-      for (const entry of entries) {
-        if (entry.isDirectory()) {
-          if (!IGNORE_DIRS.includes(entry.name) && !entry.name.startsWith('.')) {
-            const fullPath = path.join(currentDir, entry.name)
-            const relativePath = path.relative(dir, fullPath).replace(/\\/g, '/')
-
-            if (matchGlob(pattern, relativePath) || matchGlob(pattern, entry.name)) {
-              results.push(relativePath)
-            }
-            walk(fullPath)
-          }
-        } else {
-          const fullPath = path.join(currentDir, entry.name)
-          const relativePath = path.relative(dir, fullPath).replace(/\\/g, '/')
-
-          if (matchGlob(pattern, relativePath) || matchGlob(pattern, entry.name)) {
-            results.push(relativePath)
-          }
-        }
-      }
-    } catch {}
+  const shouldStop = (): boolean => {
+    if (truncated || timedOut || aborted) return true
+    if (abortSignal?.aborted) {
+      aborted = true
+      return true
+    }
+    if (Date.now() > deadline) {
+      timedOut = true
+      return true
+    }
+    return false
   }
 
-  walk(dir)
-  return results.sort()
+  const walk = async (currentDir: string, depth: number): Promise<void> => {
+    if (shouldStop()) return
+    if (depth > GLOB_MAX_DEPTH) return
+
+    let entries: fs.Dirent[]
+    try {
+      entries = await fs.promises.readdir(currentDir, { withFileTypes: true })
+    } catch {
+      return
+    }
+
+    for (const entry of entries) {
+      if (shouldStop()) return
+      if (results.length >= GLOB_MAX_RESULTS) {
+        truncated = true
+        return
+      }
+
+      const fullPath = path.join(currentDir, entry.name)
+      const relativePath = path.relative(dir, fullPath).replace(/\\/g, '/')
+
+      if (entry.isDirectory()) {
+        if (IGNORE_DIRS.includes(entry.name) || entry.name.startsWith('.')) continue
+        if (regex.test(relativePath) || regex.test(entry.name)) {
+          results.push(relativePath)
+        }
+        await walk(fullPath, depth + 1)
+      } else if (regex.test(relativePath) || regex.test(entry.name)) {
+        results.push(relativePath)
+      }
+
+      scanned++
+      if (scanned % GLOB_YIELD_EVERY === 0) {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+      }
+    }
+  }
+
+  await walk(dir, 0)
+  return { results: results.sort(), truncated, timedOut, aborted }
 }
 
 export const globTool: Tool = {
@@ -83,20 +122,43 @@ export const globTool: Tool = {
       return { success: false, output: '', error: `Directory not found: ${dir}` }
     }
 
-    const results = glob(pattern, dir)
+    const { results, truncated, timedOut, aborted } = await glob(pattern, dir, context.abortSignal)
+
+    const notes: string[] = []
+    if (truncated) notes.push(`结果数量已达上限（${GLOB_MAX_RESULTS}），建议使用更精确的 pattern 或指定 directory`)
+    if (timedOut) notes.push(`搜索超时（${GLOB_TIMEOUT_MS}ms），结果可能不完整`)
+    const noteSuffix = notes.length > 0 ? `\n\n${notes.join('\n')}` : ''
+
+    if (aborted) {
+      return {
+        success: false,
+        output: '',
+        error: 'glob aborted',
+        metadata: { pattern, directory: dir, aborted: true }
+      }
+    }
+
+    if (timedOut) {
+      return {
+        success: false,
+        output: '',
+        error: `glob timeout after ${GLOB_TIMEOUT_MS}ms`,
+        metadata: { pattern, directory: dir, timeout: true }
+      }
+    }
 
     if (results.length === 0) {
-      return { success: true, output: `No files found matching: ${pattern}\nDirectory: ${dir}` }
+      return { success: true, output: `No files found matching: ${pattern}\nDirectory: ${dir}${noteSuffix}` }
     }
 
     const maxShow = 100
     const shown = results.length > maxShow ? results.slice(0, maxShow) : results
-    const output = `Found ${results.length} files${results.length > maxShow ? ` (showing first ${maxShow})` : ''}:\n${shown.join('\n')}\n\nDirectory: ${dir}${results.length > maxShow ? `\n... and ${results.length - maxShow} more files` : ''}`
+    const output = `Found ${results.length} files${results.length > maxShow ? ` (showing first ${maxShow})` : ''}:\n${shown.join('\n')}\n\nDirectory: ${dir}${results.length > maxShow ? `\n... and ${results.length - maxShow} more files` : ''}${noteSuffix}`
 
     return {
       success: true,
       output,
-      metadata: { total: results.length, pattern, directory: dir }
+      metadata: { total: results.length, pattern, directory: dir, truncated }
     }
   }
 }

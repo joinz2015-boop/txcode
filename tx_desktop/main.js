@@ -75,6 +75,20 @@ function notifyBackendReady() {
   mainWindow.webContents.send('backend-ready', backendPort)
 }
 
+function buildBackendEnv() {
+  const env = { ...process.env, NODE_ENV: process.env.NODE_ENV || 'production' }
+  if (process.platform === 'darwin') {
+    const extraDirs = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin']
+    const current = (env.PATH || '').split(':').filter(Boolean)
+    const merged = [...current]
+    for (const dir of extraDirs) {
+      if (!merged.includes(dir)) merged.push(dir)
+    }
+    env.PATH = merged.join(':')
+  }
+  return env
+}
+
 function startBackend(port) {
   const isDev = !app.isPackaged
   const rootDir = isDev ? join(__dirname, '..') : join(process.resourcesPath, 'app')
@@ -89,13 +103,13 @@ function startBackend(port) {
   if (isDev) {
     backendProcess = spawn('node', [distIndex, 'desktop', '--port', String(port)], {
       cwd: rootDir,
-      env: { ...process.env, NODE_ENV: process.env.NODE_ENV || 'production' },
+      env: buildBackendEnv(),
       stdio: ['pipe', 'pipe', 'pipe']
     })
   } else {
     backendProcess = fork(distIndex, ['desktop', '--port', String(port)], {
       cwd: rootDir,
-      env: { ...process.env, NODE_ENV: process.env.NODE_ENV || 'production' },
+      env: buildBackendEnv(),
       silent: true
     })
   }
